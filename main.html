@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>杭州电子科技大学互动地图</title>
+    
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- jQuery 和 Mapster -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://www.outsharked.com/imagemapresizer/js/imageMapResizer.min.js"></script>
+    <script src="http://www.outsharked.com/imagemapresizer/js/iframeResizer.contentWindow.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jquery-imagemapresizer@1.0.10/jquery.imagemapresizer.min.js"></script>
+    
+    <!-- Swiper CSS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
+    <!-- Swiper JS -->
+    <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container-map {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 30px;
+            max-width: 900px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #333;
+            font-weight: bold;
+        }
+
+        .map-wrapper {
+            text-align: center;
+            border: 2px solid #e9ecef;
+            border-radius: 10px;
+            padding: 15px;
+            background: #f8f9fa;
+        }
+
+        /* 图片地图样式 */
+        img[usemap] {
+            max-width: 100%;
+            height: auto;
+            display: block;
+            border-radius: 8px;
+        }
+
+        /* 热点悬停样式 */
+        area {
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        /* 自定义热点样式 - 使用canvas或SVG覆盖 */
+        .hotspot {
+            position: absolute;
+            cursor: pointer;
+            border: 2px solid transparent;
+            border-radius: 50%;
+            transition: all 0.3s ease;
+            background: rgba(102, 126, 234, 0.1);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 12px;
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .hotspot:hover {
+            background: rgba(102, 126, 234, 0.3);
+            border-color: #667eea;
+            transform: scale(1.1);
+            box-shadow: 0 0 15px rgba(102, 126, 234, 0.5);
+        }
+
+        .map-container {
+            position: relative;
+            display: block;
+            width: 100%;
+        }
+
+        /* 弹窗样式 */
+        .modal-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+        }
+
+        .modal-body {
+            padding: 25px;
+            font-size: 16px;
+            line-height: 1.8;
+            color: #555;
+        }
+
+        .building-info {
+            display: flex;
+            gap: 20px;
+        }
+
+        .building-image {
+            flex: 1;
+            min-width: 200px;
+        }
+
+        .building-image img {
+            width: 100%;
+            border-radius: 8px;
+            max-height: 300px;
+            object-fit: cover;
+        }
+
+        .building-description {
+            flex: 1;
+        }
+
+        .building-description h5 {
+            color: #667eea;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+
+        .badge-custom {
+            display: inline-block;
+            background: #667eea;
+            color: white;
+            padding: 5px 12px;
+            border-radius: 20px;
+            margin: 5px 5px 5px 0;
+            font-size: 12px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+        }
+
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+        }
+
+        .instructions {
+            background: #f0f4ff;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            margin-top: 20px;
+            border-radius: 5px;
+            font-size: 14px;
+            color: #555;
+        }
+
+        .instructions strong {
+            color: #667eea;
+        }
+
+        /* Icon 样式 */
+        .map-icon {
+            position: absolute;
+            cursor: pointer;
+            width: 60px;
+            height: 60px;
+            background-image: url('picture/icon.png');
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2));
+            transition: all 0.3s ease;
+            z-index: 100;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .map-icon:hover {
+            transform: scale(1.15);
+            filter: drop-shadow(0 4px 8px rgba(102, 126, 234, 0.5));
+        }
+
+        .map-icon.history-icon {
+            background-image: url('picture/history.png');
+        }
+
+        /* 浮窗样式 */
+        .floating-popup {
+            position: fixed;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: 85%;
+            max-width: 700px;
+            max-height: 80vh;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+            z-index: 1050;
+            overflow: hidden;
+            animation: slideUp 0.4s ease;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(0.9);
+            }
+            to {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1);
+            }
+        }
+
+        .floating-popup.hidden {
+            display: none;
+        }
+
+        .popup-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .popup-header h5 {
+            margin: 0;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .popup-close {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            padding: 0;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .popup-close:hover {
+            opacity: 0.8;
+        }
+
+        /* Swiper 容器 */
+        .popup-carousel {
+            width: 100%;
+            height: 500px;
+        }
+
+        .swiper-slide {
+            display: block;
+            padding: 20px;
+            background: #fafafa;
+            overflow: hidden;
+        }
+
+        .slide-image {
+            width: 25%;
+            max-width: 220px;
+            aspect-ratio: 1 / 1;
+            background-color: #e9ecef;
+            border-radius: 10px;
+            margin: 0 20px 20px 0;
+            overflow: hidden;
+            float: left;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .slide-image img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center;
+        }
+
+        .slide-content {
+            overflow: hidden;
+        }
+
+        .slide-content::after {
+            content: '';
+            display: table;
+            clear: both;
+        }
+
+        .slide-content h6 {
+            color: #667eea;
+            font-weight: bold;
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+
+        .slide-content p {
+            margin: 0;
+            font-size: 14px;
+            color: #666;
+            line-height: 1.6;
+        }
+
+        .swiper-pagination {
+            bottom: 10px !important;
+        }
+
+        .swiper-pagination-bullet {
+            background: #667eea !important;
+        }
+
+        .swiper-button-prev,
+        .swiper-button-next {
+            color: #667eea !important;
+            background-color: rgba(255, 255, 255, 0.9) !important;
+            width: 40px !important;
+            height: 40px !important;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            top: 50% !important;
+            transform: translateY(-50%) !important;
+            z-index: 20 !important;
+        }
+
+        .swiper-button-prev:after,
+        .swiper-button-next:after {
+            font-size: 16px !important;
+        }
+
+        .swiper-button-prev {
+            left: 15px !important;
+        }
+
+        .swiper-button-next {
+            right: 15px !important;
+        }
+
+        .swiper-button-prev:hover,
+        .swiper-button-next:hover {
+            background-color: rgba(102, 126, 234, 0.15) !important;
+        }
+
+        @media (max-width: 768px) {
+            .floating-popup {
+                width: 95%;
+                max-height: 90vh;
+            }
+
+            .popup-carousel {
+                height: 400px;
+            }
+
+            .slide-image {
+                float: none;
+                width: 100%;
+                max-width: 100%;
+                margin: 0 0 15px 0;
+                aspect-ratio: 1 / 1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container-map">
+        <h1>🗺️ 校园互动地图</h1>
+        
+        <div class="map-wrapper">
+            <div class="map-container">
+                <!-- 图片地图 -->
+                <img src="picture/image.png" id="campusMap" alt="校园地图" usemap="#campusmap">
+                
+                <!-- 可点击的 Icon -->
+                <div class="map-icon" data-icon-id="poi-1" style="left: calc(55% - 30px); top: calc(37% - 30px);"></div>
+                <div class="map-icon" data-icon-id="poi-2" style="left: calc(29% - 30px); top: calc(75% - 30px);"></div>
+                <div class="map-icon" data-icon-id="poi-3" style="left: calc(32% - 30px); top: calc(21% - 30px);"></div>
+                <div class="map-icon" data-icon-id="poi-4" style="left: calc(42% - 30px); top: calc(53% - 30px);"></div>
+                 <div class="map-icon" data-icon-id="poi-5" style="left: calc(38% - 30px); top: calc(65% - 30px);"></div>
+                 <div class="map-icon" data-icon-id="poi-6" style="left: calc(27% - 30px); top: calc(54% - 30px);"></div>
+                 <div class="map-icon" data-icon-id="poi-7" style="left: calc(44% - 30px); top: calc(61% - 30px);"></div>
+                 <div class="map-icon" data-icon-id="poi-8" style="left: calc(41% - 30px); top: calc(41% - 30px);"></div>
+                 <div class="map-icon" data-icon-id="poi-9" style="left: calc(63% - 30px); top: calc(76% - 30px);"></div>
+                <div class="map-icon history-icon" data-icon-id="poi-10" style="left: calc(4% - 30px); top: calc(6% - 30px);"></div>
+                
+                
+                
+                
+                
+                <!-- 定义热点区域 -->
+                <map name="campusmap">
+                    <!-- 示例：教学楼A -->
+                    <area shape="circle" coords="150,150,40" alt="教学楼A" data-building="building-a" title="点击查看详情">
+                    
+                    <!-- 示例：教学楼B -->
+                    <area shape="circle" coords="400,300,50" alt="教学楼B" data-building="building-b" title="点击查看详情">
+                    
+                    <!-- 示例：图书馆 -->
+                    <area shape="rect" coords="600,200,750,350" alt="图书馆" data-building="library" title="点击查看详情">
+                    
+                    <!-- 示例：学生宿舍 -->
+                    <area shape="polygon" coords="200,500,300,480,320,600,180,620" alt="学生宿舍" data-building="dormitory" title="点击查看详情">
+                </map>
+            </div>
+        </div>
+
+        <!-- 建筑数据说明 -->
+        <div class="instructions">
+            <strong>📝 说明：</strong> 这是学校的校史以及地点介绍，点击教学楼的图标或者左上角的图标，查看介绍
+        </div>
+    </div>
+
+    <!-- 浮窗弹出层 -->
+    <div class="floating-popup hidden" id="floatingPopup">
+        <div class="popup-header">
+            <h5 id="popupTitle">POI标题</h5>
+            <button class="popup-close" id="popupClose">×</button>
+        </div>
+        
+        <div class="swiper popup-carousel" id="popupSwiper">
+            <div class="swiper-wrapper" id="swiperWrapper">
+                <!-- 内容由 JavaScript 动态生成 -->
+            </div>
+            <!-- 分页指示器 -->
+            <div class="swiper-pagination"></div>
+            <!-- 导航按钮 -->
+            <div class="swiper-button-prev"></div>
+            <div class="swiper-button-next"></div>
+        </div>
+    </div>
+
+    <!-- 弹窗 - 教学楼A -->
+    <div class="modal fade" id="modalBuildingA" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">教学楼A</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="building-info">
+                        <div class="building-description" style="flex: 1;">
+                            <h5>楼宇介绍</h5>
+                            <p>教学楼A是学校主要的教学场所，建于1998年，共8层。</p>
+                            
+                            <h5 style="margin-top: 15px;">主要功能</h5>
+                            <div>
+                                <span class="badge-custom">数学系教室</span>
+                                <span class="badge-custom">物理实验室</span>
+                                <span class="badge-custom">办公室</span>
+                            </div>
+                            
+                            <h5 style="margin-top: 15px;">联系信息</h5>
+                            <p>📞 电话：010-xxxx-xxxx<br>
+                               🕐 开放时间：周一至周五 8:00-22:00</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 弹窗 - 教学楼B -->
+    <div class="modal fade" id="modalBuildingB" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">教学楼B</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="building-info">
+                        <div class="building-description" style="flex: 1;">
+                            <h5>楼宇介绍</h5>
+                            <p>教学楼B是学校的工程教学中心，配备先进的实验设备。</p>
+                            
+                            <h5 style="margin-top: 15px;">主要功能</h5>
+                            <div>
+                                <span class="badge-custom">计算机实验室</span>
+                                <span class="badge-custom">工程实验室</span>
+                                <span class="badge-custom">机房</span>
+                            </div>
+                            
+                            <h5 style="margin-top: 15px;">联系信息</h5>
+                            <p>📞 电话：010-xxxx-xxxx<br>
+                               🕐 开放时间：周一至周五 8:00-22:00</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 弹窗 - 图书馆 -->
+    <div class="modal fade" id="modalLibrary" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">图书馆</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="building-info">
+                        <div class="building-description" style="flex: 1;">
+                            <h5>楼宇介绍</h5>
+                            <p>校图书馆是信息资源中心，拥有百万册图书和丰富的数字资源。</p>
+                            
+                            <h5 style="margin-top: 15px;">主要功能</h5>
+                            <div>
+                                <span class="badge-custom">图书借阅</span>
+                                <span class="badge-custom">自习室</span>
+                                <span class="badge-custom">数据库查询</span>
+                            </div>
+                            
+                            <h5 style="margin-top: 15px;">联系信息</h5>
+                            <p>📞 电话：010-xxxx-xxxx<br>
+                               🕐 开放时间：周一至周日 7:00-23:00</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 弹窗 - 学生宿舍 -->
+    <div class="modal fade" id="modalDormitory" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">学生宿舍</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="building-info">
+                        <div class="building-description" style="flex: 1;">
+                            <h5>楼宇介绍</h5>
+                            <p>学生宿舍区共4栋，设施完善，为学生提供舒适的生活环境。</p>
+                            
+                            <h5 style="margin-top: 15px;">主要功能</h5>
+                            <div>
+                                <span class="badge-custom">学生住宿</span>
+                                <span class="badge-custom">活动室</span>
+                                <span class="badge-custom">食堂</span>
+                            </div>
+                            
+                            <h5 style="margin-top: 15px;">联系信息</h5>
+                            <p>📞 物业电话：010-xxxx-xxxx<br>
+                               🕐 管理时间：24小时在线</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        // POI 数据配置
+        const poiData = {
+            'poi-1': {
+            title: '图书馆',
+            pages: [
+                {
+                    image: 'picture/library1.png',
+                    content: '<h6>馆舍概况与历史沿革</h6><p>杭州电子科技大学图书馆始建于1956年，前身为杭州无线电工业学校图书馆。主馆位于下沙校区，总建筑面积2.8万平方米，于2003年落成启用。图书馆逐步形成了以电子信息为特色，工、理、经、管、文、法、艺等多学科相互渗透的藏书体系。截至2022年12月，拥有藏书504.13万册，其中纸质图书230.82万册，电子图书273.31万册，长期订阅中外文报刊977种。<br></p><br><h6>数字资源与智慧服务</h6><p>自2000年起，图书馆大力加强数字资源建设，引进了ScienceDirect、IEEE Electronic Library、Web of Science、EI、CNKI中国知网、万方数据、读秀学术搜索、超星数字图书馆、新东方多媒体学习库等数十种中外文数字资源。图书馆采用汇文管理系统，书目信息及数字资源提供24小时检索服务，为教学科研提供坚实的文献资源保障。<br></p><br><h6>服务布局与开放信息</h6><p>图书馆现设流通阅览部、信息咨询部、现代技术部等部门，开展书刊借阅、查收查引、文献传递、学科馆员、移动图书馆、芸悦读、座位预约等多元服务。下沙校区主楼二层借还书处周一至周日8:00-21:30开放，读者自修室7:00-22:00开放。地址：浙江省杭州市钱塘区学源街998号杭州电子科技大学校内。这里是学子求知探索、徜徉书海的知识殿堂。</p>'
+                }
+            ]
+        },
+            'poi-2': {
+                title: '月雅湖',
+                pages: [
+                    {
+                        image: 'picture/moonlake.png',
+                        content: '<h6>月雅湖介绍</h6><p>月雅湖位于杭州电子科技大学下沙校区南门东侧，因形如弯月，又称“月牙湖”。作为“杭电十景”之一“雅湖云影”，景名出自朱熹《观书有感》：“半亩方塘一鉴开，天光云影共徘徊”。湖周卵石敷岸，垂柳依依，水光盈盈清澈见底。湖畔西北角的“兰亭春晓”亭，仿老校区“小兰亭”而建，寄托着杭电人的深厚情怀。<br></p><br><h6>四时风光与人文意境</h6><p>春日细雨平添绿水，清风漾起涟漪；冬日寒意中，湖岸枯荷在骆建军教授词中留韵：“水冷浸枯荷，风寒不起波。青春无落寞，年少最磅礴。”湖东小丘青松叠翠，登亭望远心旷神怡，晴雨晨昏各有其美。清晨携书静读，傍晚凭栏沉思，是师生流连、校友叙旧的绝佳之处。<br></p><br><h6>文化底蕴与游访信息</h6><p>月雅湖于2015年正式入选“杭电十景”，2023年校友班级返校活动常在此重游留念。地址：浙江省杭州市钱塘区杭州电子科技大学下沙校区南门东侧。交通：地铁1号线“下沙西”站（步行约28分钟）；公交可乘174路、364路、868路、B1线至“学林街文渊路口”站。漫步湖畔，可感受学术氛围与园林雅趣的交融。</p>'
+                    }
+                ]
+            },
+            'poi-3': {
+                title: '体育馆',
+                pages: [
+                    {
+                        image: 'picture/gym1.png',
+                        content: '<h6>从校园球馆到亚运赛场</h6><p>杭州电子科技大学体育馆始建于2006年，最初为下沙校区的篮球馆，曾作为CBA浙江万马队主场，并承办浙江省大学生羽毛球锦标赛等多场大型赛事。因其酷似飞碟的独特造型，被师生和公众亲切地称为“飞碟馆”。总建筑面积14595平方米，设有约4600个观众席位。<br></p><br><h6>亚运改造·节俭办赛典范</h6><p>2019年，为迎接杭州亚运会，场馆启动改造提升工程。秉持“绿色、智能、节俭、文明”理念，项目总预算约1.4亿元，主要进行内部改造，主体结构、外形及外墙均保持不变。屋面采用双层铝镁锰板构建隔热系统，顶棚配置可调节出风方向的变频温控管道。使用了约17年的近5000个观众座椅全部翻新重新利用，仅此一项节省约400万元。原有的LED屏设备经拆卸维护后继续服役，拆除的旧木地板也用于其他建筑地面。改造工程于2021年3月全面竣工，成为杭州亚运会25个改造场馆之一。<br></p><br><h6>亚运荣光与赛后新生</h6><p>2023年9月，场馆成功举办杭州亚运会击剑项目及亚残运会轮椅击剑比赛。场馆运行团队获评“全国工人先锋号”，并入选浙江省“无废亚运场馆”示范点。赛后，热身馆将改造为羽毛球馆向师生开放，主馆用于开设击剑课程和组建俱乐部，体育馆将继续服务于校园体育教学、文艺表演活动。</p>'
+                    }
+                ]
+            },
+            'poi-4': {
+    title: '问鼎广场',
+    pages: [
+        {
+            image: 'picture/wending1.png',
+            content: '<h6>建校标志·三柱鼎立</h6><p>问鼎广场是杭州电子科技大学的标志性景观，自2003年学校迁入下沙校区时便已建成，未入校门便可远远望见。广场中央设问鼎雕塑，三柱鼎立且相依相契：一柱喻示古远，思接滥觞，薪火传承；一柱标明现代，铅火嬗变，光电交汇；一柱直指未来，球旋地转，日新月异。雕塑与书声、鸟声、长风振林之声相呼应，共晨曦、夕照、星月璀璨之光齐辉映，见证了杭电从杭州无线电工业学校到信息特色名校的跨越发展。<br></p><br><h6>时令景观与人文传承</h6><p>自建校之初，广场及中轴线附近（如南大门广场、图书馆南侧）便布置有荷花盆景，观赏期为每年6月至9月，二十余年来荷花盛夏绽放成为校园内一道不变的亮丽风景线。广场东侧有一条长约50米、宽约3米的河沟，2003年学校搬迁后，保卫处郭师傅自费在此养护锦鲤长达12年、投入上万元，色彩斑斓的锦鲤在水中悠游，形成了独特的“以鱼育人”校园文化传统，成为一代代杭电学子的共同记忆。<br></p>'
+        }
+    ]
+},
+'poi-5': {
+    title: '第一教学楼',
+    pages: [
+        {
+            image: 'picture/hdu.png',
+            content: '<h6>计算机学院·四十余载学科积淀</h6><p>第一教学楼主要驻有计算机学院与通信工程学院。计算机学院起源于1980年设立的计算机专业，是浙江省属高校中最早开展计算机人才培养的单位之一。1980年9月，第一批计算机应用专业本科生入校就读；1981年，计算机应用技术硕士研究生开始招生；1984年，电子计算机系正式成立。2000年7月，计算机学院独立建制；2001年成立浙江省首家软件学院。经过四十余年的发展，学院现拥有计算机科学与技术一级学科博士点和博士后科研流动站，计算机科学进入ESI全球排名前1%。2025年，计算机学科被认定为浙江省登峰学科。<br></p><br><h6>计算机学院·卓越人才培养</h6><p>学院现有计算机科学与技术、软件工程两个本科专业，均为国家一流专业和国家工程教育认证专业，其中计算机科学与技术是国家特色建设专业。教职工190余人，其中国家级人才9人、博士生导师32人、教授43人，在校本科生2000余人、硕博研究生近1300人。学生在学科竞赛中屡获佳绩，2025年全国大学生计算机系统能力大赛操作系统设计赛获一等奖2项，展现了学院在系统能力培养方面的显著成效。</p>'
+        },
+        {
+            image: 'picture/hdu.png',
+            content: '<h6>通信工程学院·信息桥梁构建者</h6><p>通信工程学院是我校信息学科群的重要组成部分，传承自建校初期的无线电技术专业。学院致力于培养通信与网络技术领域的卓越人才，在移动通信、光通信、信号处理等研究方向形成了鲜明的学科特色。学院拥有一支高水平的师资队伍，建有多个省级科研平台，为教学科研提供了坚实保障。<br></p><br><h6>通信工程·产学研深度融合</h6><p>学院注重产学研深度融合，与华为、中兴、中国移动、中国电信等龙头企业建立了长期合作关系，共建联合实验室和实习基地。毕业生专业基础扎实、实践能力强，广泛活跃于三大运营商、华为、中兴等通信行业龙头企业，不少人已成长为技术骨干和管理精英，为我国信息通信事业发展贡献着“杭电力量”。学院还积极开展国际交流与合作，为学生提供海外学习和联合培养机会。</p>'
+        }
+    ]
+},
+
+'poi-6': {
+    title: '第二教学楼',
+    pages: [
+        {
+            image: 'picture/hdu.png',
+            content: '<h6>电子信息学院·历史最悠久的学院</h6><p>第二教学楼承载着电子信息学院、自动化学院（人工智能学院）和机械工程学院的教学使命。电子信息学院是我校历史最悠久的学院之一，其前身可追溯至建校初期的“电子工程系”，设有“无线电技术”等专业，上世纪80年代开始招收硕士研究生，1990年“电路与系统”获硕士学位授予权。2000年7月，电子信息学院正式成立；2013年获得博士学位授予权，2019年获批电子科学与技术一级学科博士后科研流动站。经过三十余年发展，已形成学士、硕士、博士完整培养体系，在EDA工具开发、IC设计、电子材料与器件等领域具有较强影响力。<br></p><br><h6>电子信息学院·科研与学科建设</h6><p>学院电子科学与技术学科是浙江省重中之重学科、浙江省一流学科（A类）。学院建有“教育部射频电路与系统重点实验室”、“浙江省大规模集成电路设计重点实验室”等省部级科研平台。近年来承担了多项国家重点研发计划、国家自然科学基金重点项目，科研经费持续增长，在高水平论文发表和科技成果转化方面取得了丰硕成果。</p>'
+        },
+        {
+            image: 'picture/hdu.png',
+            content: '<h6>自动化学院·发展最快的学院之一</h6><p>自动化学院成立于2000年，其前身是机械工程学院1985年成立的机器人研究室和1994年成立的自动化系。2019年，原自动化学院、生命信息与仪器工程学院等合并成立自动化学院（人工智能学院），是学校最富活力、发展最快的学院之一。學院拥有“111计划”学科创新引智基地、教育部工程研究中心等9个省部级科研平台，近五年主持国家级项目100余项，科研经费超1.8亿元，获得国家教学成果一等奖、二等奖各1项。<br></p><br><h6>自动化學院·师资与人才培养</h6><p>學院现有教职工180余人，其中教授30余人，拥有国家杰出青年科学基金获得者、教育部新世纪优秀人才等国家级、省部级人才20余人次。學院控制科学与工程学科是浙江省一流学科，设有博士点。學院注重学生创新实践能力培养，学生在“挑战杯”、电子设计竞赛、机器人竞赛等国家级赛事中屡获殊荣，毕业生深受IT、智能制造、智慧城市等行业欢迎。</p>'
+        },
+        {
+            image: 'picture/hdu.png',
+            content: '<h6>机械工程学院·制造强国筑梦者</h6><p>机械工程学院传承自杭州无线电工业学校的机电类专业，是学校最早设立的工科院系之一。学院在智能制造、机器人技术、精密加工、机电一体化等领域形成了鲜明的办学特色。学院拥有机械工程一级学科硕士点，建有浙江省“机器人与智能装备技术”重点实验室等科研平台。学院注重产教融合，与省内多家高端制造企业建立了深度合作关系，联合开展技术攻关和人才培养。<br></p><br><h6>机械工程·特色发展</h6><p>学院结合学校电子信息学科优势，走“机械+电子”的特色发展之路，培养既懂机械又懂控制的复合型工程技术人才。近年来，学院在先进制造技术、智能装备研发、工业机器人应用等方面取得了一系列研究成果。培养的毕业生深受装备制造、汽车工业、航空航天等行业青睐，是浙江省先进制造领域高素质人才的重要培养基地，为“制造强国”战略贡献着杭电智慧与力量。</p>'
+        }
+    ]
+},
+
+'poi-7': {
+    title: '第三教学楼',
+    pages: [
+        {
+            image: 'picture/hdu.png',
+            content: '<h6>外国语学院·以语言连接世界</h6><p>第三教学楼是外国语学院的主要教学场所。外国语学院成立于2002年7月，于2000年便开始招收英语专业学生。学院承担着全校各专业本科生、研究生的公共英语教学任务，并开设日、德、法等多语种选修课程。学院现拥有教职工92人，其中教授4名、副教授19名，外籍专家8名；建有语音实验室20个、多媒体网络语言实验室1个。<br></p><br><h6>卓越的外语人才培养</h6><p>外国语学院始终以人才培养质量为立院之本。2000级英语专业学生在国家英语专业四级考试中一次性通过率达100%，专业八级统考通过率达91.67%。在CCTV杯全国英语演讲大赛中，学院选手曾荣获浙江赛区第一名并晋级全国总决赛。随着学校国际化战略的深入推进，学院正不断探索“外语+专业”的复合型人才培养模式，积极培育具有国际视野的高素质外语人才。</p>'
+        }
+    ]
+},
+
+'poi-8': {
+    title: '第六教学楼',
+    pages: [
+        {
+            image: 'picture/hdu.png',
+            content: '<h6>理学院·基础学科的坚强基石</h6><p>第六教学楼是理学院的教学科研阵地。理学院承担着全校数学、物理等公共基础课程的教学任务，为各专业学生的科学素养和逻辑思维能力奠定坚实基础。学院设有信息与计算科学、应用物理学等本科专业，其中信息与计算科学是省级重点专业。理学院拥有一支高水平的师资队伍，在应用数学、计算物理、光学工程等研究领域形成了鲜明特色，近年来承担了多项国家自然科学基金项目。<br></p><br><h6>学科竞赛与人才培养</h6><p>学院注重学生创新能力的培养，指导学生在全国大学生数学建模竞赛、全国大学生物理实验竞赛等赛事中屡获佳绩。学院秉承“夯实基础、强化应用”的育人理念，为基础学科拔尖人才培养和学校整体学科建设提供了重要支撑。毕业生广泛分布于教育、科研、金融、IT等多个领域，受到用人单位的普遍好评。</p>'
+        }
+    ]
+},
+
+'poi-9': {
+    title: '第九教学楼',
+    pages: [
+        {
+            image: 'picture/hdu.png',
+            content: '<h6>人艺数法学院·人文与科技交叉融合</h6><p>第十教学楼是多个文科学院的聚集地。人文艺术与数字媒体学院、法学院（简称人艺数法学院）于2019年由原人文与法学院与数字媒体学院合并组建。2015年，公共管理、社会学获一级学科硕士点；2024年获批新闻与传播专业硕士点及艺术专业硕士点。学院现有数字媒体技术、数字媒体艺术、传播学、法学、社会学、工业设计六大本科专业，依托杭电电子信息学科优势，推动人文社科与信息技术的交叉融合。<br></p><br><h6>管理学院·卓越会计师与IT企业家摇篮</h6><p>管理学院的前身是1956年成立的杭州航空工业财经学校。1980年成立管理工程系，2000年成立管理学院。学院拥有管理科学与工程一级学科博士点与博士后流动站，拥有中国工程院院士1人，管理科学与工程学科在2022年软科排名中位列全国前20%。学院聚焦数字经济和数字中国战略，近年来主持了100余项国家级科研项目，是浙江省管理科学研究和人才培养的重要基地。</p>'
+        },
+        {
+            image: 'picture/hdu.png',
+            content: '<h6>马克思主义学院·立德树人的思想高地</h6><p>马克思主义学院于2012年在原思想政治理论教学部基础上成立。学院现有教师44人，70%拥有博士学位。近年来，学院积极推进“大思政课”建设，2025年自主研发的《杭小易——一站式AI智能辅导员》获全国高校易班技术创新大会一等奖，《范小教——开启AI助教新范式》获AI类评比二等奖。学院承担着全校思想政治理论课教学任务，是学校落实立德树人根本任务的核心阵地。<br></p><br><h6>会计学院与经济学院·财经人才的卓越沃土</h6><p>会计学院是杭电“卓越会计师沃土”美誉的核心支撑。学院于1980年开始招收会计本科生、1981年开始招收会计硕士研究生，是浙江省较早的会计学硕士学位授权点。学院在全国率先推出“计算机+会计（2+2）”复合型培养模式，近年来聚焦数字经济，构建智能会计人才培养体系。经济学院开设计量经济学、国际经济与贸易等专业，依托学校电子信息特色，着力培养“经济+技术”复合型人才，服务浙江外向型经济发展。</p>'
+        }
+    ]
+},
+'poi-10': {
+    title: '校史',
+    pages: [
+        {
+            image: 'picture/historyi1.png',
+            content: '<h6>肇始钱塘·航空报国（1956-1965）</h6><p>杭州电子科技大学的办学历程，始于1956年3月20日。在新中国第一个五年计划大力推动工业化建设的背景下，国家第二机械工业部创建了杭州航空工业财经学校，首届开学典礼在草棚中举行，筚路蓝缕开启创业之路。1958年6月，学校更名为杭州航空工业学校；同年12月与浙江机械专科学校电机科合并为浙江电机专科学校。1961年更名为浙江机械工业学校，1963年划归第四机械工业部管理，1965年更名为杭州无线电工业管理学校。这一时期，学校虽隶属关系多次变更，但始终与新中国电子工业发展同频共振，为国家培养了一批批急需的无线电技术人才。<br></p><br><h6>曲折前行·薪火不灭（1966-1979）</h6><p>1966年至1971年，学校受“文化大革命”影响全面停课并暂停招生。1970年2月，学校改为学军机器厂，以厂校合一形式艰难办学。广大教职工在逆境中坚守教书育人初心，走过了在曲折中前进的非凡历程。1973年5月，第四机械工业部决定恢复办校，校名定为杭州无线电工业学校，并与浙江大学签订校区互换协议，迁址文一校区办学，结束了办学条件艰苦的历史。1977年恢复高考制度后，学校迎来了新的发展契机。1979年1月，第四机械工业部决定将办学条件较好的杭州无线电工业学校改建为杭州电子工业学院，学校办学层次实现跨越式提升。</p>'
+        },
+        {
+            image: 'picture/historyi2.png',
+            content: '<h6>学院初创·奠定基石（1980-2003）</h6><p>1980年5月8日，国务院正式批准建立杭州电子工业学院，同年9月15日成立大会在文一校区召开，标志着学校正式迈入高等教育本科阶段。1981年，经国家计委、教育部批准，学校开始招收硕士研究生；1984年首届研究生毕业，办学层次进一步提升。1994年与杭州大学联合申报“电路与系统”博士点，1996年获国务院学位委员会批准。2000年实行中央与地方共建、以浙江省管理为主的体制，同年下沙校区开工建设。2001年10月，首批3200名新生进驻下沙校区；2002年9月，下沙校区落成典礼举行，学校成为杭州下沙高教园区首家建成的高校。2003年，原杭州出版学校整体并入，学校实现整体向下沙校区转移。<br></p><br><h6>更名大学·跨越发展（2004-2015）</h6><p>2004年5月19日，教育部正式批准学校更名为杭州电子科技大学，实现了由学院到大学的历史性跨越。2007年，学校成为浙江省与国防科学技术工业委员会共建高校，是浙江省第一所与国防科工委共建的高校。2009年成为新增博士学位授予权立项建设单位，2013年正式获批博士学位授予单位，电子科学与技术、控制科学与工程、计算机科学与技术3个学科成为首批博士点。2015年，学校被列为浙江省首批重点建设高校之一，同年成立网络空间安全学院（与浙江保密学院合署），学科布局日臻完善。</p>'
+        },
+        {
+            image: 'picture/historyi3.png',
+            content: '<h6>七秩风华·奋进一流（2016-2026）</h6><p>2016年以来，学校发展进入快车道。2017年获批研究生推免单位和首个国家“111计划”学科创新引智基地。2018年入选教育部首批“新工科”研究与实践项目，2020年入选“国家知识产权试点高校”。2021年获批“中国—奥地利人工智能与先进制造‘一带一路’联合实验室”，迎来首个国家级实验室。2023年入选浙江省高水平大学建设高校。2024年成立新质生产力研究院，2026年4月成立全国首个人工智能开源生态学院。</p><br><h6>华诞盛典·继往开来</h6><p>2026年10月，杭州电子科技大学将迎来建校70周年华诞。学校以“天下杭电e家人”为主题，秉承“学术主导、文化传承、创新融合”的原则，办一场学术校庆、文化校庆、师生校庆、校友校庆。全球校友校旗传递活动已从杭州启程，校旗将跨越千山万水，传递至全球每一处有杭电人足迹的地方。站在新的历史起点，杭电人正秉持“笃学力行、守正求新”的校训精神，紧扣高水平研究型大学建设目标，为国家电子信息事业和教育强国建设贡献杭电力量。</p>'
+        }
+    ]
+}
+};
+
+        let currentSwiper = null;
+
+        $(document).ready(function() {
+            // 初始化图片地图响应式调整
+            $('img[usemap]').imageMapResizer();
+
+            // 绑定热点点击事件
+            $('area').on('click', function(e) {
+                e.preventDefault();
+                
+                const building = $(this).data('building');
+                
+                // 根据data-building属性值显示相应的弹窗
+                const modalMap = {
+                    'building-a': '#modalBuildingA',
+                    'building-b': '#modalBuildingB',
+                    'library': '#modalLibrary',
+                    'dormitory': '#modalDormitory'
+                };
+                
+                if (modalMap[building]) {
+                    const modal = new bootstrap.Modal(document.querySelector(modalMap[building]));
+                    modal.show();
+                }
+            });
+
+            // 鼠标悬停效果
+            $('area').on('mouseenter', function() {
+                $(this).css('cursor', 'pointer');
+            });
+        });
+
+        // 使用原生 JavaScript 绑定 Icon 点击事件（更稳定）
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('🔍 页面加载完成，开始绑定 Icon 事件');
+            
+            // 获取所有 icon 元素
+            const icons = document.querySelectorAll('.map-icon');
+            console.log('📍 找到', icons.length, '个 Icon 元素');
+            
+            // 为每个 icon 绑定点击事件
+            icons.forEach((icon) => {
+                icon.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    const iconId = this.getAttribute('data-icon-id');
+                    console.log('✅ Icon 被点击！ID:', iconId);
+                    showFloatingPopup(iconId);
+                });
+            });
+            
+            // 绑定关闭按钮事件
+            const closeBtn = document.getElementById('popupClose');
+            if (closeBtn) {
+                closeBtn.addEventListener('click', function() {
+                    console.log('🔴 关闭按钮被点击');
+                    closeFloatingPopup();
+                });
+            }
+            
+            // 绑定浮窗背景点击关闭（可选）
+            const floatingPopup = document.getElementById('floatingPopup');
+            if (floatingPopup) {
+                floatingPopup.addEventListener('click', function(e) {
+                    if (e.target === this) {
+                        closeFloatingPopup();
+                    }
+                });
+            }
+        });
+
+        // 显示浮窗
+        function showFloatingPopup(poiId) {
+            console.log('📍 正在加载POI数据:', poiId);
+            const poi = poiData[poiId];
+            if (!poi) {
+                console.error('❌ 错误：找不到POI数据:', poiId);
+                return;
+            }
+            console.log('✓ 成功获取POI数据:', poi.title);
+
+            // 设置标题
+            const titleElement = document.getElementById('popupTitle');
+            if (titleElement) {
+                titleElement.textContent = poi.title;
+            }
+
+            // 清空并重建 Swiper 内容
+            const wrapper = document.getElementById('swiperWrapper');
+            if (!wrapper) {
+                console.error('❌ 找不到 swiperWrapper 元素');
+                return;
+            }
+            wrapper.innerHTML = '';
+            
+            poi.pages.forEach((page, index) => {
+                const slide = document.createElement('div');
+                slide.className = 'swiper-slide';
+                slide.innerHTML = `
+                    <div class="slide-image">
+                        <img src="${page.image}" alt="页面 ${index + 1}">
+                    </div>
+                    <div class="slide-content">
+                        ${page.content}
+                    </div>
+                `;
+                wrapper.appendChild(slide);
+            });
+
+            // 显示浮窗
+            const popup = document.getElementById('floatingPopup');
+            if (popup) {
+                popup.classList.remove('hidden');
+                console.log('✓ 浮窗已显示');
+            }
+
+            // 销毁旧的 Swiper 实例
+            if (currentSwiper) {
+                currentSwiper.destroy();
+                console.log('✓ 旧 Swiper 已销毁');
+            }
+
+            // 延迟初始化 Swiper，确保 DOM 更新完成
+            setTimeout(() => {
+                try {
+                    currentSwiper = new Swiper('#popupSwiper', {
+                        direction: 'horizontal',
+                        loop: true,
+                        pagination: {
+                            el: '.swiper-pagination',
+                            clickable: true,
+                        },
+                        navigation: {
+                            nextEl: '.swiper-button-next',
+                            prevEl: '.swiper-button-prev',
+                        },
+                        autoplay: false,
+                        effect: 'slide',
+                        speed: 400,
+                    });
+                    console.log('✓ Swiper 已初始化');
+                } catch (e) {
+                    console.error('❌ Swiper 初始化失败:', e);
+                }
+            }, 100);
+        }
+
+        // 关闭浮窗
+        function closeFloatingPopup() {
+            console.log('❌ 正在关闭浮窗');
+            const popup = document.getElementById('floatingPopup');
+            if (popup) {
+                popup.classList.add('hidden');
+            }
+            if (currentSwiper) {
+                currentSwiper.destroy();
+                currentSwiper = null;
+            }
+            console.log('✓ 浮窗已关闭');
+        }
+    </script>
+</body>
+</html>
